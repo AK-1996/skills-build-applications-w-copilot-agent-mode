@@ -1,9 +1,29 @@
-import { useApiResource } from '../api/useApiResource.js';
+import { useEffect, useState } from 'react';
+import { getJson } from '../api/client.js';
 
 type Team = { name: string; mascot: string; members: string[] };
 
 export default function Teams() {
-  const { data, error, loading } = useApiResource<{ teams: Team[] }>('/api/teams');
+  const [teams, setTeams] = useState<Team[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getJson<{ teams: Team[] }>('/api/teams')
+      .then(({ teams: result }) => {
+        if (active) setTeams(result);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Request failed');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="card h-100">
@@ -14,11 +34,11 @@ export default function Teams() {
           <p role="alert">Unable to load teams: {error}</p>
         ) : loading ? (
           <p role="status">Loading teams...</p>
-        ) : !data || data.teams.length === 0 ? (
+        ) : !teams || teams.length === 0 ? (
           <p>No teams yet.</p>
         ) : (
           <ul>
-            {data.teams.map((team, index) => (
+            {teams.map((team, index) => (
               <li key={`${team.name}-${index}`}>
                 <strong>{team.name}</strong> ({team.mascot}) - {team.members.length} members
               </li>

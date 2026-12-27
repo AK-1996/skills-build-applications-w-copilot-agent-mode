@@ -1,9 +1,29 @@
-import { useApiResource } from '../api/useApiResource.js';
+import { useEffect, useState } from 'react';
+import { getJson } from '../api/client.js';
 
 type LeaderboardEntry = { teamName: string; totalPoints: number; rank: number };
 
 export default function Leaderboard() {
-  const { data, error, loading } = useApiResource<{ leaderboard: LeaderboardEntry[] }>('/api/leaderboard');
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getJson<{ leaderboard: LeaderboardEntry[] }>('/api/leaderboard')
+      .then(({ leaderboard: result }) => {
+        if (active) setLeaderboard(result);
+      })
+      .catch((requestError: unknown) => {
+        if (active) setError(requestError instanceof Error ? requestError.message : 'Request failed');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="card h-100">
@@ -14,11 +34,11 @@ export default function Leaderboard() {
           <p role="alert">Unable to load leaderboard: {error}</p>
         ) : loading ? (
           <p role="status">Loading leaderboard...</p>
-        ) : !data || data.leaderboard.length === 0 ? (
+        ) : !leaderboard || leaderboard.length === 0 ? (
           <p>No leaderboard rankings yet.</p>
         ) : (
           <ol>
-            {data.leaderboard.map((entry) => (
+            {leaderboard.map((entry) => (
               <li key={entry.rank}>
                 {entry.teamName}: {entry.totalPoints} points
               </li>
