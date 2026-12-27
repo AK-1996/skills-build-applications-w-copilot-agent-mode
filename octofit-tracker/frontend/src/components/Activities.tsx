@@ -1,9 +1,32 @@
-import { useApiResource } from '../api/useApiResource.js';
+import { useEffect, useState } from 'react';
+import { getJson } from '../api/client.js';
 
 type Activity = { type: string; minutes: number; points: number };
 
 export default function Activities() {
-  const { data, error, loading } = useApiResource<{ activities: Activity[] }>('/api/activities');
+  const [activities, setActivities] = useState<Activity[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getJson<{ activities: Activity[] }>('/api/activities')
+      .then(({ activities: result }) => {
+        if (active) setActivities(result);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(requestError instanceof Error ? requestError.message : 'Request failed');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <section className="card h-100">
@@ -14,11 +37,11 @@ export default function Activities() {
           <p role="alert">Unable to load activities: {error}</p>
         ) : loading ? (
           <p role="status">Loading activities...</p>
-        ) : !data || data.activities.length === 0 ? (
+        ) : !activities || activities.length === 0 ? (
           <p>No activities yet.</p>
         ) : (
           <ul>
-            {data.activities.map((activity, index) => (
+            {activities.map((activity, index) => (
               <li key={`${activity.type}-${index}`}>
                 {activity.type}: {activity.minutes} minutes, {activity.points} points
               </li>
